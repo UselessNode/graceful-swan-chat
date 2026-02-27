@@ -34,6 +34,7 @@ function initLogin() {
 
 // === Страница чата ===
 let ws = null;
+let myUsername = "";
 
 function initChat() {
   const username = sessionStorage.getItem("username");
@@ -43,6 +44,8 @@ function initChat() {
     window.location.href = "index.html";
     return;
   }
+
+  myUsername = username;
 
   // Отображаем имя пользователя
   document.getElementById("userDisplay").textContent = username;
@@ -70,7 +73,7 @@ function initChat() {
       }),
     );
 
-    // Добавляем своё сообщение в чат
+    // Добавляем своё сообщение в чат локально (пока сервер не подтвердит)
     addMessage(username, text, true);
     input.value = "";
   });
@@ -112,8 +115,40 @@ function connectWebSocket(server, username) {
   };
 
   ws.onmessage = (event) => {
-    const data = JSON.parse(event.data);
-    addMessage(data.source, data.content, false);
+    try {
+      const data = JSON.parse(event.data);
+
+      // Обработка системных сообщений
+      if (data.type === "system") {
+        if (data.content === "CLEAR_CHAT") {
+          // Очистка чата
+          const messagesDiv = document.getElementById("messages");
+          messagesDiv.innerHTML = "";
+          addSystemMessage(
+            data.source,
+            data.content === "CLEAR_CHAT"
+              ? "Чат очищен администратором"
+              : data.content,
+          );
+        } else {
+          addSystemMessage(data.source, data.content);
+        }
+        return;
+      }
+
+      // Обработка ошибок (например, мут)
+      if (data.type === "error") {
+        addErrorMessage(data.source, data.content);
+        return;
+      }
+
+      // Обычное сообщение чата
+      // Проверяем, это наше сообщение или от другого пользователя
+      const isOwn = data.source === myUsername;
+      addMessage(data.source, data.content, isOwn);
+    } catch (e) {
+      console.error("Ошибка парсинга сообщения:", e);
+    }
   };
 }
 
@@ -124,9 +159,37 @@ function addMessage(sender, content, isOwn) {
   msgDiv.className = "message" + (isOwn ? " own" : "");
 
   msgDiv.innerHTML = `
-        <div class="sender">${escapeHtml(sender)}</div>
-        <div class="content">${escapeHtml(content)}</div>
-    `;
+    <div class="sender">${escapeHtml(sender)}</div>
+    <div class="content">${escapeHtml(content)}</div>
+  `;
+
+  messagesDiv.appendChild(msgDiv);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+function addSystemMessage(sender, content) {
+  const messagesDiv = document.getElementById("messages");
+
+  const msgDiv = document.createElement("div");
+  msgDiv.className = "message system";
+
+  msgDiv.innerHTML = `
+    <div class="content">⚡ ${escapeHtml(content)}</div>
+  `;
+
+  messagesDiv.appendChild(msgDiv);
+  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+function addErrorMessage(sender, content) {
+  const messagesDiv = document.getElementById("messages");
+
+  const msgDiv = document.createElement("div");
+  msgDiv.className = "message error";
+
+  msgDiv.innerHTML = `
+    <div class="content">❌ ${escapeHtml(content)}</div>
+  `;
 
   messagesDiv.appendChild(msgDiv);
   messagesDiv.scrollTop = messagesDiv.scrollHeight;

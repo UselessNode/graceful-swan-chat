@@ -137,6 +137,21 @@ body {
     border-color: #90caf9;
 }
 
+.message.system {
+    align-self: center;
+    background: #fff3e0;
+    border-color: #ffb74d;
+    max-width: 90%;
+    text-align: center;
+}
+
+.message.error {
+    align-self: center;
+    background: #ffebee;
+    border-color: #ef5350;
+    max-width: 90%;
+}
+
 .message .sender {
     font-size: 12px;
     font-weight: 600;
